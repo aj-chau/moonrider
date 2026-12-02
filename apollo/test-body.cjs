@@ -41,6 +41,22 @@ const types={html:'text/html',js:'text/javascript',mjs:'text/javascript',wasm:'a
   const before=await page.evaluate(()=>document.getElementById('leftHand').object3D.position.x);
   pose[15].x=.15;await send(pose);
   await page.waitForFunction(x=>document.getElementById('leftHand').object3D.position.x>x,before);
+  // Warm up continuous tracking, then sample a downward wrist stroke.
+  for(let i=0;i<6;i++){await new Promise(r=>setTimeout(r,33));await send(pose);}
+  const priorY=await page.evaluate(()=>document.getElementById('leftHand').object3D.position.y);
+  await new Promise(r=>setTimeout(r,33));pose[15].y+=.12;await send(pose);
+  await page.waitForFunction(y=>document.getElementById('leftHand').object3D.position.y<y,priorY);
+  const motion=await page.evaluate(()=>{
+    const b=document.getElementById('leftHand').components.blade;
+    b.updateVelocity(16);const speed=b.strokeSpeed;
+    for(let i=0;i<8;i++)b.updateVelocity(8);
+    return {speed,after:b.strokeSpeed,down:b.strokeDirectionVector.y};
+  });
+  assert.ok(motion.speed>=1,'Downward camera stroke must have measurable speed');
+  assert.equal(motion.after,motion.speed,'Extra render frames must not erase camera velocity');
+  assert.ok(motion.down<-.95,'Downward wrist must remain a down cut');
+  await new Promise(r=>setTimeout(r,33));await send(pose);
+  await page.waitForFunction(()=>{const b=document.getElementById('leftHand').components.blade;b.updateVelocity(16);return b.strokeSpeed===0;});
   await send(null);
   await page.waitForFunction(()=>['leftHand','rightHand'].every(id=>!document.getElementById(id).object3D.visible));
   await page.getByRole('button',{name:'Off',exact:true}).click();

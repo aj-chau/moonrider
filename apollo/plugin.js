@@ -46,17 +46,29 @@
     const rig = document.getElementById('curveFollowRig').object3D;
     const swings = hands.map(() => ({
       points: Array.from({length:4}, () => new THREE.Vector3()),
-      delta: new THREE.Vector3(), at:0, speed:0, available:false
+      delta: new THREE.Vector3(), wrist:new THREE.Vector3(), previousWrist:new THREE.Vector3(), at:0, speed:0, available:false
     }));
     const local = Array.from({length:4}, () => new THREE.Vector3());
     const box = new THREE.Box3(), triangle = new THREE.Triangle(), scale = new THREE.Vector3();
     hands.forEach((hand,i) => {
       const blade = hand.components.blade;
       const swing = swings[i];
+      // Geometry updates at render rate, motion only at camera-sample rate.
+      // Wrist direction represents the intended cut; forearm-driven blade
+      // rotation must not reverse a downward hand stroke.
+      const updateVelocity=blade.updateVelocity.bind(blade);
+      const applyMotion=()=>{
+        const fresh=valid[i] && performance.now()-swing.at<120;
+        blade.strokeDirectionVector.copy(swing.delta).normalize();
+        blade.strokeSpeed=fresh?swing.speed:0;
+      };
+      blade.updateVelocity=delta=>{updateVelocity(delta);applyMotion();};
       const hit = blade.checkCollision.bind(blade);
       blade.checkCollision = beat => {
         const now = performance.now();
         if (!valid[i] || now-lastSeen[i]>=250) return false;
+        applyMotion();
+        if(blade.strokeSpeed<1)return false;
         if (hit(beat)) { swing.available=false; return true; }
         if (!swing.available || now-swing.at>95 || beat.data.type==='mine' ||
             beat.data.color !== (i===0?'red':'blue')) return false;
@@ -179,12 +191,14 @@
         points[2].copy(points[0]); points[3].copy(points[1]);
         rig.worldToLocal(blade.bladeTip.getWorldPosition(points[0]));
         rig.worldToLocal(blade.bladeHandle.getWorldPosition(points[1]));
-        swing.delta.subVectors(points[0],points[2]);
+        swing.previousWrist.copy(swing.wrist);
+        rig.worldToLocal(obj.getWorldPosition(swing.wrist));
+        swing.delta.subVectors(swing.wrist,swing.previousWrist);
         swing.delta.z=0;
         const elapsed=now-swing.at;
-        swing.speed=swing.delta.length()*1000/Math.max(1,elapsed);
+        swing.speed=continuing && elapsed>0 && elapsed<150?swing.delta.length()*1000/elapsed:0;
         swing.available=valid[i] && elapsed>0 && elapsed<150 &&
-          swing.speed>=1 && swing.delta.lengthSq()>=0.0025;
+          swing.speed>=1;
         swing.at=now;
       });
       const message = scene.systems.state.state.gameMode+' · '+hands.filter(h=>h.object3D.visible).length+'/2 wrists · mouse to select a song';

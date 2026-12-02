@@ -55,6 +55,14 @@ const types={html:'text/html',js:'text/javascript',mjs:'text/javascript',wasm:'a
   assert.ok(motion.speed>=1,'Downward camera stroke must have measurable speed');
   assert.equal(motion.after,motion.speed,'Extra render frames must not erase camera velocity');
   assert.ok(motion.down<-.95,'Downward wrist must remain a down cut');
+  const edge=await page.evaluate(()=>{
+    const box=new THREE.Box3(new THREE.Vector3(-.5,-.5,-.5),new THREE.Vector3(.5,.5,.5)).expandByScalar(.02);
+    const vertices=[new THREE.Vector3(-.1,.6,0),new THREE.Vector3(.1,.6,0),new THREE.Vector3(0,.4,0)];
+    return {visible:box.intersectsTriangle(new THREE.Triangle(...vertices)),legacy:box.intersectsTriangle(new THREE.Triangle(...vertices.map(v=>v.clone().multiplyScalar(1.75))))};
+  });
+  assert.equal(edge.visible,true,'A downward sweep across the visible top must intersect');
+  assert.equal(edge.legacy,false,'Old scaling must reproduce the delayed edge contact');
+  console.log('Top-edge regression:',edge);
   await new Promise(r=>setTimeout(r,33));await send(pose);
   await page.waitForFunction(()=>{const b=document.getElementById('leftHand').components.blade;b.updateVelocity(16);return b.strokeSpeed===0;});
   await send(null);

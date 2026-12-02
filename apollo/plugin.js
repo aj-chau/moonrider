@@ -75,12 +75,14 @@
         const block = beat.blockEl.object3D;
         for(let j=0;j<4;j++){
           local[j].copy(swing.points[j]);
-          block.worldToLocal(rig.localToWorld(local[j])).multiplyScalar(1.75);
+          // Match the visible mesh bounds. The legacy 1.75 multiplier shrinks
+          // the hittable region and delays contact at the visible top edge.
+          block.worldToLocal(rig.localToWorld(local[j]));
         }
         box.copy(beat.bbox).expandByScalar(0.02);
         // Allow a late camera sample along the approach axis only.
         block.getWorldScale(scale);
-        const depth=0.30*1.75/Math.max(0.001,Math.abs(scale.z));
+        const depth=0.30/Math.max(0.001,Math.abs(scale.z));
         box.min.z-=depth; box.max.z+=depth;
         if (!box.intersectsTriangle(triangle.set(local[0],local[1],local[2])) &&
             !box.intersectsTriangle(triangle.set(local[2],local[3],local[1]))) return false;

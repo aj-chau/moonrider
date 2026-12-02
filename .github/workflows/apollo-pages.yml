@@ -28,7 +28,7 @@ jobs:
           cp -R assets/{fonts,img,models,sounds} site/assets/
           rm -f site/assets/img/envmap.psd
           cp apollo/plugin.js site/apollo/
-          cp apollo/tracker/{index.html,tracker.mjs} site/apollo/tracker/
+          cp apollo/tracker/{index.html,tracker.mjs,body-renderer.mjs} site/apollo/tracker/
           release=https://raw.githubusercontent.com/supermedium/moonrider/725c9e5dcc77a2eea3de7a819dfca7f15f7ce83e/build
           for f in build.js zip.js; do curl -fsSL --retry 3 "$release/$f" -o "site/build/$f"; done
           aframe=https://cdn.jsdelivr.net/gh/aframevr/aframe@2c4509aa1a9a3c447c08be9facfea0c7d6a9e156/dist/aframe-master.min.js
@@ -39,8 +39,12 @@ jobs:
             curl -fsSL --retry 3 "$vision/$f" -o "site/apollo/tracker/assets/$f"
           done
           curl -fsSL --retry 3 https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task -o site/apollo/tracker/assets/pose.task
+          curl -fsSL --retry 3 https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task -o site/apollo/tracker/assets/pose-full.task
       - uses: actions/upload-pages-artifact@v3
         with:
+          name: github-pages-${{ github.run_attempt }}
           path: site
       - uses: actions/deploy-pages@v4
         id: publish
+        with:
+          artifact_name: github-pages-${{ github.run_attempt }}

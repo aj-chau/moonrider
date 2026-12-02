@@ -2,7 +2,12 @@
 (() => {
   const params = new URLSearchParams(location.search);
   const localService=location.origin==='http://localhost:8423';
-  if (localService && !params.has('apollo')) return;
+  if (params.get('body')!=='1' && !params.has('apollo')) {
+    const enable=document.createElement('button');enable.textContent='Body tracking';
+    enable.style.cssText='position:fixed;top:12px;right:12px;z-index:100000;padding:12px;border-radius:8px;background:#132332;color:white';
+    enable.onclick=()=>{params.set('body','1');params.set('debugvr','true');location.search=params.toString();};
+    document.body.appendChild(enable);return;
+  }
   if (params.get('debugvr') !== 'true') {
     params.set('debugvr', 'true');
     location.replace('?' + params);
@@ -12,11 +17,12 @@
     const scene = document.querySelector('a-scene');
     const panel = document.createElement('aside');
     panel.style.cssText = 'position:fixed;top:10px;right:10px;z-index:100000;width:min(320px,45vw);background:#132332;color:white;padding:10px;font:14px system-ui;border-radius:8px';
-    panel.innerHTML = '<b>Apollo movement</b> <button id="recenter">Recenter</button> <button id="preview">Hide preview</button><p aria-live="polite">Start the camera below and face forward.</p><iframe title="Apollo webcam controls" style="width:100%;height:215px;border:0" allow="camera"></iframe>';
+    panel.innerHTML = '<b>Body tracking</b> <button id="recenter">Recenter</button> <button id="preview">Hide preview</button> <button id="disableBody">Off</button><p aria-live="polite">Start the camera below and face forward.</p><iframe title="Body tracking preview" style="width:100%;height:265px;border:0" allow="camera"></iframe>';
     document.body.appendChild(panel);
     const frame = panel.querySelector('iframe');
     const trackerOrigin=localService?'http://127.0.0.1:8422':location.origin;
-    frame.src=localService?trackerOrigin+'/#moonrider':'./apollo/tracker/index.html#moonrider';
+    frame.src=localService?trackerOrigin+'/?v=body-1#moonrider':'./apollo/tracker/index.html?v=body-1#moonrider';
+    panel.querySelector('#disableBody').onclick=()=>{params.delete('body');params.delete('apollo');params.delete('debugvr');location.search=params.toString();};
     const status = panel.querySelector('p');
     const reachLabel = document.createElement('label');
     reachLabel.innerHTML = 'Outer reach <select><option value="1">Original</option><option value="1.8" selected>Wide</option><option value="2.6">Extra wide</option></select>';
@@ -124,7 +130,7 @@
     preview.onclick = () => {
       // Keep the iframe rendering while compacted so pose updates continue.
       const small = frame.style.height === '2px';
-      frame.style.height = small ? '215px' : '2px';
+      frame.style.height = small ? '265px' : '2px';
       frame.contentWindow.postMessage({type:'apollo-preview',visible:small},trackerOrigin);
       preview.textContent = small ? 'Hide preview' : 'Show preview';
     };
@@ -132,7 +138,10 @@
       if(event.source!==frame.contentWindow || event.origin!==trackerOrigin || event.data?.type!=='apollo-pose') return;
       const {pose,aspect}=event.data;
       const now=performance.now();
-      if(!pose || !seen(pose[11]) || !seen(pose[12])) return;
+      if(!pose || !seen(pose[11]) || !seen(pose[12]) || !Number.isFinite(aspect) || aspect<=0 || Date.now()-event.data.sentAt>250) {
+        hands.forEach((hand,i)=>{hand.object3D.visible=false;valid[i]=false;lastSeen[i]=0;swings[i].available=false;});
+        status.textContent='Tracking lost · face the camera with shoulders visible';return;
+      }
       const sx=(pose[11].x+pose[12].x)/2, sy=(pose[11].y+pose[12].y)/2;
       if(!center){
         const span=Math.abs(pose[11].x-pose[12].x);
@@ -183,8 +192,8 @@
     });
     setInterval(() => {
       if (!lastPose || performance.now()-lastPose < 300) return;
-      hands.forEach((h,i) => { h.object3D.visible=false; valid[i]=false; });
-      status.textContent='Tracking lost Â· face the camera with shoulders visible';
+      hands.forEach((h,i) => { h.object3D.visible=false; valid[i]=false;lastSeen[i]=0;swings[i].available=false; });
+      status.textContent='Tracking lost · face the camera with shoulders visible';
     },150);
   }
   const scene = document.querySelector('a-scene');

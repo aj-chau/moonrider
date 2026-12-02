@@ -20,8 +20,8 @@ http.createServer(async(req,res)=>{
     res.on('close',()=>capture.kill());
     return;
   }
-  const path=req.url==='/'?'index.html':req.url.slice(1);
-  if (!/^(index\.html|tracker\.mjs|assets\/(wasm\/)?[\w.-]+)$/.test(path)){res.writeHead(404).end();return;}
+  const path=new URL(req.url,origin).pathname.slice(1)||'index.html';
+  if (!/^(index\.html|tracker\.mjs|body-renderer\.mjs|assets\/(wasm\/)?[\w.-]+)$/.test(path)){res.writeHead(404).end();return;}
   try {
     const body=await readFile(new URL(path,import.meta.url));
     res.writeHead(200,{'Content-Type':types[path.split('.').pop()]||'application/octet-stream'}).end(body);

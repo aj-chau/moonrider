@@ -8,7 +8,7 @@ $vision = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.22-rc.20250
 foreach ($file in 'vision_bundle.mjs','wasm/vision_wasm_internal.js','wasm/vision_wasm_internal.wasm','wasm/vision_wasm_nosimd_internal.js','wasm/vision_wasm_nosimd_internal.wasm') {
   Invoke-WebRequest "$vision/$file" -OutFile "$assets/$file"
 }
-Invoke-WebRequest 'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task' -OutFile "$assets/pose.task"
+Invoke-WebRequest 'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task' -OutFile "$assets/pose-full.task"
 $release = 'https://raw.githubusercontent.com/supermedium/moonrider/725c9e5dcc77a2eea3de7a819dfca7f15f7ce83e/build'
 foreach ($file in 'build.js','zip.js') {
   Invoke-WebRequest "$release/$file" -OutFile "$build/$file"
